@@ -330,6 +330,12 @@ Trusted authority handling:
    least one of the listed authorities.  Credentials that do not
    chain to any listed authority MUST be treated as not satisfying
    the query.
+*  If the OP cannot resolve any of the listed authorities (for
+   example, an authority type the OP does not support, or an
+   "etsi_tl" entry when the OP has no trust list client), no
+   credential chains to a listed authority.  The OP MUST then treat
+   every credential as not satisfying the query.  The OP MUST NOT
+   treat the "trusted_authorities" member as absent.
 *  If "trusted_authorities" is absent, the OP applies its own
    issuer policy.
 *  Security requirements for dereferencing external trust list
@@ -1058,6 +1064,11 @@ The Credential Entry "type" array in the response MUST be
 populated from the presented credential itself and MUST contain
 the "type" value declared in this mapping.
 
+The OP MUST NOT include a scope in "credential_presentations_supported"
+unless it has a credential verifier ({{credential-verification}})
+for the "format" of that entry.  An OP that cannot verify a
+credential format at all MUST NOT advertise that format.
+
 An OP that additionally supports the DCQL-based request mode
 ({{dcql-based-requests}}) MUST include a JSON boolean member
 "dcql_query_supported" in its discovery metadata with the value
@@ -1123,9 +1134,10 @@ MUST:
     presentation-protocol query (see {{app-dcql-binding}} for the
     DCQL binding).
 
-4.  Verify the presented credentials according to the applicable
-    trust framework, including any "trusted_authorities"
-    constraints from the RP's "dcql_query".
+4.  Verify each presented credential with the credential verifier
+    defined in {{credential-verification}}, according to the
+    applicable trust framework, including any
+    "trusted_authorities" constraints from the RP's "dcql_query".
 
 5.  Extract the disclosed claims from each verified credential.
 
@@ -1140,6 +1152,69 @@ Common presentation protocols include OpenID4VP {{OpenID4VP}} and
 DIDComm Present Proof.  The choice of protocol is a deployment
 decision and does not affect the "presented_credential_sets" format
 returned to the RP.
+
+## Credential Verification {#credential-verification}
+
+The OP MUST include a credential verifier for every credential
+format it supports.  The verifier is a component of the OP.  This
+specification defines what the verifier takes in and what it
+returns.  It does not define how the verifier is implemented, which
+issuers it trusts, or which revocation mechanisms it checks (see
+Scope of This Specification).
+
+For each presented credential, the verifier takes the following
+input:
+
+credential
+: The presented credential in its native format, including any
+  holder-binding proof.
+
+trusted authorities
+: The authorities resolved from the "trusted_authorities" member of
+  the matching Credential Query, after the OP's allowlist has been
+  applied (see {{trust-list-fetching}}).  When the Credential
+  Query has no "trusted_authorities", this input is absent and the
+  OP applies its own issuer policy.
+
+holder-binding requirement
+: The value of "require_cryptographic_holder_binding" for the
+  matching Credential Query.  An absent member counts as true (see
+  Credential Replay in the Security Considerations).
+
+nonce and audience
+: The nonce of the current session and the audience that the
+  selected presentation protocol and transport define for a
+  holder-binding proof, against which the proof is verified.  For
+  OpenID4VP the audience is the Client Identifier, or "origin:"
+  followed by the Verifier Origin over the Digital Credentials API
+  (see Credential Replay in the Security Considerations).
+
+The verifier returns one of two outcomes: accepted or rejected.
+The verifier MUST return accepted only when all of the following
+hold:
+
+*  The signature of the credential verifies under the credential
+   format's rules.
+
+*  If the trusted authorities input is present, the credential
+   chains to at least one of the listed authorities.
+
+*  If the holder-binding requirement is true, the credential
+   carries a holder-binding proof that is valid for the nonce and
+   audience of the current session.
+
+The OP MUST treat a rejected credential as not satisfying the
+Credential Query.  The OP MUST NOT include a rejected credential in
+"presented_credential_sets".
+
+Only the accepted or rejected outcome is normative.  For an
+accepted credential, the OP populates the "verification" object of
+the Credential Entry ({{credential-entry-object}}) from the
+verifier's results: "trust_status" is REQUIRED in that object, and
+"holder_binding" and "protected_headers" are included when the
+corresponding information is available.  The OP sets the
+"verified_at" member at the root of the Credential Entry.  Each
+member is defined in {{credential-entry-object}}.
 
 ## Credential Mapping {#credential-mapping}
 
@@ -1220,6 +1295,17 @@ Constraint enforcement rules:
    not satisfying the query.  Security requirements for
    dereferencing external trust material are given in
    {{trust-list-fetching}}.
+*  If the RP's "dcql_query" sets
+   "require_cryptographic_holder_binding" to true or omits it, and
+   the presented credential has no valid holder-binding proof, the
+   credential MUST be treated as not satisfying the query.
+*  If the OP cannot verify an RP constraint ("trusted_authorities",
+   "require_cryptographic_holder_binding" or "values") for a
+   credential, for any reason, the credential MUST be treated as not
+   satisfying the query.  An OP MUST NOT treat an unverifiable
+   constraint as satisfied or ignore it.  An OP that has no
+   verifier for the credential's format MUST therefore reject every
+   credential of that format (see {{credential-verification}}).
 *  If the RP's "dcql_query" includes "credential_sets", the OP MUST
    evaluate the alternation per Section 6.3 of {{OpenID4VP}}.  If
    no required Credential Set can be satisfied, the OP MUST return
@@ -1407,7 +1493,10 @@ of scope:
 *  *Credential validation policy.* This specification does not define
    which issuers to trust, which revocation mechanisms to check, or
    what trust frameworks to apply.  These decisions are
-   deployment-specific and determined by the OP operator.
+   deployment-specific and determined by the OP operator.  What the
+   OP MUST do is run a credential verifier and treat a credential
+   it cannot verify, or whose RP constraints it cannot verify, as
+   not satisfying the query (see {{credential-verification}}).
 
 *  *Business logic and authorization decisions.* How the RP
    interprets the received claims -- for example, whether an EHIC
@@ -1541,6 +1630,17 @@ entity identifier), it MUST enforce the following safeguards:
    "trusted_authorities" array that were successfully resolved
    still apply.  The OP MUST NOT treat an unresolved entry as
    matching all authorities.
+
+*  The RP's "trusted_authorities" and the OP's allowlist are both
+   applied, and the allowlist takes precedence.  The OP applies the
+   allowlist first and passes the remaining authorities to the
+   credential verifier ({{credential-verification}}).  The
+   allowlist can only narrow the RP's constraint and MUST NOT
+   widen it.  A credential that chains only to an authority that
+   was removed by the allowlist or that could not be resolved MUST
+   be treated as not satisfying the query.  Because a partial
+   match narrows the RP's constraint without an error, an RP MUST
+   NOT assume that every authority it listed was applied.
 
 ## Privacy Considerations
 
