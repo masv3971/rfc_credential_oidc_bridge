@@ -1182,10 +1182,12 @@ holder-binding requirement
   Credential Replay in the Security Considerations).
 
 nonce and audience
-: The nonce of the current session and the audience that
-  OpenID4VP defines for the transport in use, against which a
-  holder-binding proof is verified (see Credential Replay in the
-  Security Considerations).
+: The nonce of the current session and the audience that the
+  selected presentation protocol and transport define for a
+  holder-binding proof, against which the proof is verified.  For
+  OpenID4VP the audience is the Client Identifier, or "origin:"
+  followed by the Verifier Origin over the Digital Credentials API
+  (see Credential Replay in the Security Considerations).
 
 The verifier returns one of two outcomes: accepted or rejected.
 The verifier MUST return accepted only when all of the following
@@ -1206,10 +1208,13 @@ Credential Query.  The OP MUST NOT include a rejected credential in
 "presented_credential_sets".
 
 Only the accepted or rejected outcome is normative.  For an
-accepted credential, the OP populates the "holder_binding",
-"trust_status", "protected_headers" and "verified_at" members of
+accepted credential, the OP populates the "verification" object of
 the Credential Entry ({{credential-entry-object}}) from the
-verifier's results, as defined for each member.
+verifier's results: "trust_status" is REQUIRED in that object, and
+"holder_binding" and "protected_headers" are included when the
+corresponding information is available.  The OP sets the
+"verified_at" member at the root of the Credential Entry.  Each
+member is defined in {{credential-entry-object}}.
 
 ## Credential Mapping {#credential-mapping}
 
