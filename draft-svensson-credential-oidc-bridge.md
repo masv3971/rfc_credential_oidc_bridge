@@ -1455,11 +1455,13 @@ preserve the same binding.
 
 Sending the nonce is not sufficient.  For each presented credential
 that carries a holder-binding proof, the OP MUST verify that the proof
-is cryptographically bound to the nonce and audience the OP sent in
-the request, using the verification defined for the credential
-format.  For example, an SD-JWT VC Key Binding JWT carries them as
-the "nonce" and "aud" claims, and an ISO mdoc binds them through the
-OpenID4VP session transcript.  The OpenID4VP "state" value
+is cryptographically bound to the request nonce and to the audience
+that OpenID4VP defines for the transport in use (the Client
+Identifier, or "origin:" followed by the Verifier Origin over the
+Digital Credentials API), using the verification defined for the
+credential format.  For example, an SD-JWT VC Key Binding JWT carries
+them as the "nonce" and "aud" claims, and an ISO mdoc binds them
+through the OpenID4VP session transcript.  The OpenID4VP "state" value
 correlates the response with the transaction.  It does not prove
 that the credential was presented for this session, so the OP MUST
 NOT use it in place of the nonce check.
