@@ -775,7 +775,10 @@ Entry carrying such a credential MUST include a "verification"
 object).  When the "verification" member is omitted, the RP
 MUST treat the entry as if the OP had included a "verification"
 object containing only `"trust_status": "not_checked"` (see
-{{trust-status-registry}}) and no other members.  The choice
+{{trust-status-registry}}) and no other members.  Omission does
+not mean that the credential was unverified: the OP has accepted
+it through the credential verifier, and only the status check
+was skipped.  The choice
 between "claims" and "namespaces" depends on the credential
 format: formats without namespaces use "claims"; credential
 formats that need to preserve the mapping of claims to their
@@ -848,14 +851,21 @@ verification
   : REQUIRED string describing the OP's assessment of the
     credential's trust status at the time of verification.
     Values are taken from the "Credential Trust Status Values"
-    registry defined in {{trust-status-registry}}.  When the
-    enclosing "verification" object is present but the OP did
-    not perform a trust-status check, "trust_status" MUST be set
-    to "not_checked"; an OP that has no verification metadata to
-    convey MAY instead omit the entire "verification" object per
-    the introductory paragraph of this section.  When a check
-    was performed but the authoritative source returned no
-    conclusive answer, "trust_status" MUST be set to "unknown".
+    registry defined in {{trust-status-registry}}.  The value
+    describes only the status check (for example revocation or
+    suspension).  Every credential in a Credential Entry has
+    already been accepted by the credential verifier (see
+    {{credential-verification}}); the OP MUST NOT include a
+    credential that it did not verify.  When the enclosing
+    "verification" object is present but the OP did not perform a
+    trust-status check, "trust_status" MUST be set to
+    "not_checked"; this means the verifier accepted the credential
+    and only the status check was skipped.  An OP that has no
+    verification metadata to convey MAY instead omit the entire
+    "verification" object per the introductory paragraph of this
+    section.  When a check was performed but the authoritative
+    source returned no conclusive answer, "trust_status" MUST be
+    set to "unknown".
 
   protected_headers
   : A JSON object echoing selected verified protected-header
@@ -1212,7 +1222,9 @@ accepted credential, the OP populates the "verification" object of
 the Credential Entry ({{credential-entry-object}}) from the
 verifier's results: "trust_status" is REQUIRED in that object, and
 "holder_binding" and "protected_headers" are included when the
-corresponding information is available.  The OP sets the
+corresponding information is available.  "trust_status" describes
+only the status check; acceptance by the verifier already
+guarantees that the credential was verified.  The OP sets the
 "verified_at" member at the root of the Credential Entry.  Each
 member is defined in {{credential-entry-object}}.
 
@@ -1743,7 +1755,7 @@ The initial contents of the registry are:
 
 | Value | Description | Change Controller | Specification |
 |:---|:---|:---|:---|
-| not_checked | The OP performed no trust-status check for this credential | IETF | {{credential-entry-object}} of this document |
+| not_checked | The credential was accepted by the OP's credential verifier, but the OP performed no trust-status check (e.g., revocation or suspension) | IETF | {{credential-entry-object}} of this document |
 | unknown | The OP performed a trust-status check but the authoritative source returned no conclusive answer (e.g., ETSI Token Status List "unknown" state) | IETF | {{credential-entry-object}} of this document |
 | valid | The credential's trust status was checked and is currently valid | IETF | {{credential-entry-object}} of this document |
 | suspended | The credential is temporarily suspended by its issuer or trust framework | IETF | {{credential-entry-object}} of this document |
