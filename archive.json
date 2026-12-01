@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-11-29T04:56:08.753160+00:00",
+  "timestamp": "2026-12-01T13:30:39.564803+00:00",
   "repo": "masv3971/rfc_credential_oidc_bridge",
   "labels": [
     {
@@ -91,7 +91,7 @@
       "id": "I_kwDOTuxYJM8AAAABivTg6w",
       "title": "Specify the credential verifier contract and fail-closed behaviour",
       "url": "https://github.com/masv3971/rfc_credential_oidc_bridge/issues/9",
-      "state": "OPEN",
+      "state": "CLOSED",
       "author": "masv3971",
       "authorAssociation": "OWNER",
       "assignees": [],
@@ -100,8 +100,8 @@
       ],
       "body": "## Problem\n\nThe draft requires the OP to verify credentials but does not say what the verifier takes in, what it returns, or what the OP does when it cannot verify a constraint.\n\n- \u00a75.3 step 4: \"Verify the presented credentials according to the applicable trust framework, including any `trusted_authorities` constraints\".\n- \u00a74.1.2 and \u00a75.4: a credential that does not chain to a listed authority MUST be treated as not satisfying the query.\n- \u00a76.6 puts \"which issuers to trust, which revocation mechanisms to check, or what trust frameworks to apply\" out of scope.\n- \u00a77.4 is written only as SSRF protection for dereferencing. It does not say how a fetched trust list is used to verify.\n\nGaps this leaves:\n\n- **No verifier contract.** There is no stated input (credential, resolved `trusted_authorities`, holder-binding requirement, session nonce, client id) or output (accepted or rejected, `trust_status`, `holder_binding`, `verified_at`, `protected_headers`). Two conforming OPs can verify different things.\n- **Unverifiable constraints.** An RP sends `trusted_authorities` with a type the OP cannot resolve, such as `etsi_tl` without a trust list client. \u00a77.4 says the entry \"contributes no authorities\". \u00a74.1.2 then says an unchained credential does not satisfy the query. The two together imply rejection, but nothing says so. An OP with no verifier at all can read the draft as allowing issuance.\n- **Two filters, no precedence.** The RP's `trusted_authorities` and the OP's allowlist (\u00a77.4) are both applied. A partial match silently narrows the RP's constraint, while a full miss returns `invalid_request`.\n- **Holder binding.** The RP can set `require_cryptographic_holder_binding`. The draft does not say that the OP MUST reject a presentation that lacks a valid binding when it is required.\n\nFound while implementing the draft in https://github.com/masv3971/credbridge. A Copilot review of the first implementation read the missing verifier as a security hole, and the draft does not settle the question.\n\n## Proposal\n\nDefine the verifier as a required OP component.\n\n- Specify its input and output in \u00a75.3 or a new section.\n- State that when an RP constraint (`trusted_authorities`, `require_cryptographic_holder_binding`, `values`) cannot be verified, the credential MUST be treated as not satisfying the query.\n- State that an OP that cannot verify a credential format at all MUST NOT advertise that format in `credential_presentations_supported`.\n- State the precedence between the RP's `trusted_authorities` and the OP allowlist, and what happens on partial filtering.\n\n## Spec changes\n\n- \u00a75.3 step 4: add the verifier contract.\n- \u00a74.1.2 and \u00a75.4: add the fail-closed rule for unverifiable constraints.\n- \u00a75.2: add the advertising rule.\n- \u00a77.4: state the precedence.\n\n## Open questions\n\n- Should the verifier output be normative, or only the accept/reject outcome?\n- Is \"cannot verify, so reject\" acceptable for scope-based mode, where the OP applies its own policy?\n",
       "createdAt": "2026-11-26T12:05:20Z",
-      "updatedAt": "2026-11-26T12:05:20Z",
-      "closedAt": null,
+      "updatedAt": "2026-11-30T17:21:25Z",
+      "closedAt": "2026-11-30T17:21:25Z",
       "comments": []
     },
     {
@@ -109,7 +109,7 @@
       "id": "I_kwDOTuxYJM8AAAABivTjkg",
       "title": "Require verifying the session nonce in the holder-binding proof (replay)",
       "url": "https://github.com/masv3971/rfc_credential_oidc_bridge/issues/10",
-      "state": "OPEN",
+      "state": "CLOSED",
       "author": "masv3971",
       "authorAssociation": "OWNER",
       "assignees": [],
@@ -118,7 +118,23 @@
       ],
       "body": "## Problem\n\n\u00a77.1 requires session binding but leaves the check open, so a captured VP Token can be replayed unless the OP also verifies the nonce inside the presentation.\n\n- \u00a77.1, first sentence: the OP MUST ensure presentations are bound to the current authentication session.\n- \u00a77.1, second sentence: the OP SHOULD use nonces in the OpenID4VP request.\n- \u00a77.1, third sentence: the request nonce MUST be byte-identical to the OIDC nonce.\n\nWhat is missing:\n\n- The nonce in the request only helps if the OP checks it in the holder-binding proof of the response (for example the `nonce` and `aud` in an SD-JWT VC Key Binding JWT). The draft never says the OP MUST do that check.\n- The OpenID4VP `state` echoed in the response correlates the response with the transaction. It is not proof that the credential presentation was made for this session, and an implementation can easily check only `state`.\n- When the RP does not require cryptographic holder binding, no nonce is signed by the holder, and replay of a captured presentation cannot be detected. The draft does not say whether the OP MUST then refuse the presentation, accept the risk, or report it in `verification`.\n\nFound while implementing the draft in https://github.com/masv3971/credbridge. The first implementation checked `state` only. A Copilot review flagged it as a replay risk.\n\n## Proposal\n\n- \u00a77.1: change the SHOULD to a MUST for nonces in the request, and add that the OP MUST verify the nonce and audience in the holder-binding proof of each presented credential against the values it sent.\n- State what the OP does when the presentation carries no holder-binding proof: reject it, or accept it and set `verification.holder_binding` to absent (never `key_binding`).\n- Say that `state` is not a substitute for the nonce check.\n\n## Spec changes\n\n- \u00a77.1: add the verification rule and the no-binding rule.\n- \u00a75.1.2: say `holder_binding: \"key_binding\"` MUST be set only when the proof was verified against the session nonce.\n\n## Open questions\n\n- Should there be a profile for formats that cannot carry a holder-binding proof, such as plain `jwt_vc_json` without a key-binding mechanism?\n",
       "createdAt": "2026-11-26T12:05:22Z",
-      "updatedAt": "2026-11-26T13:07:46Z",
+      "updatedAt": "2026-11-30T15:58:51Z",
+      "closedAt": "2026-11-30T15:58:51Z",
+      "comments": []
+    },
+    {
+      "number": 13,
+      "id": "I_kwDOTuxYJM8AAAABj3l3Qg",
+      "title": "Update central skills (no make targets)",
+      "url": "https://github.com/masv3971/rfc_credential_oidc_bridge/issues/13",
+      "state": "OPEN",
+      "author": "masv3971",
+      "authorAssociation": "OWNER",
+      "assignees": [],
+      "labels": [],
+      "body": "",
+      "createdAt": "2026-11-30T17:20:11Z",
+      "updatedAt": "2026-11-30T17:20:11Z",
       "closedAt": null,
       "comments": []
     }
@@ -1139,24 +1155,26 @@
       "id": "PR_kwDOTuxYJM8AAAABSHTzFg",
       "title": "chore: start work on nonce check in holder-binding proof",
       "url": "https://github.com/masv3971/rfc_credential_oidc_bridge/pull/11",
-      "state": "OPEN",
+      "state": "MERGED",
       "author": "masv3971",
       "authorAssociation": "OWNER",
       "assignees": [],
       "labels": [],
       "body": "Closes #10",
       "createdAt": "2026-11-26T13:07:44Z",
-      "updatedAt": "2026-11-26T14:57:26Z",
+      "updatedAt": "2026-11-30T15:58:50Z",
       "baseRepository": "masv3971/rfc_credential_oidc_bridge",
       "baseRefName": "main",
       "baseRefOid": "dfae33bdf87a7935b0ab85744ff39ab2c8f22527",
       "headRepository": "masv3971/rfc_credential_oidc_bridge",
       "headRefName": "masv/fix/10-verify-nonce-in-holder-binding",
-      "headRefOid": "38f52eab39035c80a2413cd44b1b385e88d26ced",
-      "closedAt": null,
-      "mergedAt": null,
-      "mergedBy": null,
-      "mergeCommit": null,
+      "headRefOid": "93e27670152c4b248251700246548b1cc9bdf347",
+      "closedAt": "2026-11-30T15:58:49Z",
+      "mergedAt": "2026-11-30T15:58:49Z",
+      "mergedBy": "masv3971",
+      "mergeCommit": {
+        "oid": "7f838d88f23b38f5d4a4b7481bb6d4bf899f7143"
+      },
       "comments": [],
       "reviews": [
         {
@@ -1209,6 +1227,180 @@
           "body": "<!-- ccr-overview-v2 -->\n\n### \ud83d\udd35 Needs a closer look\n\nThe audience requirement uses the request\u2019s client_id rather than the protocol- and transport-defined audience, which can reject valid Digital Credentials API presentations and needs correction in both draft formats.\n\n**No open issues** \ud83c\udf89\n\n<details>\n<summary><strong>1 previously missed issue</strong></summary>\n\nIn code that hasn't changed since last review\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.svg\"><img src=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.png\" alt=\"Medium severity\" width=\"62\" height=\"18\" align=\"texttop\"></picture> Validate the Digital Credentials API audience against the Verifier Origin</summary>\n\n`draft-svensson-credential-oidc-bridge.md:1460`\n\nWith OpenID4VP over the Digital Credentials API, the audience is `origin:` plus the platform-provided Verifier Origin, rather than the request's `client_id` ([Appendix A](https://openid.net/specs/openid-4-verifiable-presentations-1_0-final.html)). Requiring a request-supplied audience can therefore reject valid presentations. Require the request nonce and the expected audience defined by the protocol and transport, then regenerate the same passage in `draft-svensson-credential-oidc-bridge.txt:1419\u20131421`.\n</details>\n</details>\n\n<details>\n<summary><strong>2 resolved since last review</strong></summary>\n\n- <picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/low-v2-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/low-v2-light.svg\"><img src=\"https://github.githubassets.com/static/images/icons/copilot-code-review/low-v2-light.png\" alt=\"Low severity\" width=\"62\" height=\"18\" align=\"texttop\"></picture> [Clarify the exception for presentations without holder binding](https://github.com/masv3971/rfc_credential_oidc_bridge/pull/11#discussion_r4709053580)\n- <picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/low-v2-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/low-v2-light.svg\"><img src=\"https://github.githubassets.com/static/images/icons/copilot-code-review/low-v2-light.png\" alt=\"Low severity\" width=\"62\" height=\"18\" align=\"texttop\"></picture> [Use format-specific cryptographic session binding for mdoc](https://github.com/masv3971/rfc_credential_oidc_bridge/pull/11#discussion_r4709053526)\n</details>\n\n<sub>Review effort: Balanced</sub>",
           "createdAt": "2026-11-26T14:57:26Z",
           "updatedAt": "2026-11-26T14:57:26Z",
+          "comments": []
+        },
+        {
+          "id": "PRR_kwDOTuxYJM8AAAABbIQHhA",
+          "commit": {
+            "abbreviatedOid": "93e2767"
+          },
+          "author": "copilot-pull-request-reviewer",
+          "authorAssociation": "NONE",
+          "state": "COMMENTED",
+          "body": "<!-- ccr-overview-v2 -->\n\n### \ud83d\udd35 Needs a closer look\n\nHuman assessment is needed because mandatory OpenID4VP audience rules also apply to other presentation protocols, leaving the required checks undefined for those deployments.\n\n**No open issues** \ud83c\udf89\n\n<sub>Review effort: Balanced</sub>",
+          "createdAt": "2026-11-30T15:55:17Z",
+          "updatedAt": "2026-11-30T15:55:18Z",
+          "comments": []
+        }
+      ]
+    },
+    {
+      "number": 12,
+      "id": "PR_kwDOTuxYJM8AAAABS_2jtw",
+      "title": "chore: start work on verifier contract and fail-closed rules",
+      "url": "https://github.com/masv3971/rfc_credential_oidc_bridge/pull/12",
+      "state": "MERGED",
+      "author": "masv3971",
+      "authorAssociation": "OWNER",
+      "assignees": [],
+      "labels": [],
+      "body": "Closes #9",
+      "createdAt": "2026-11-30T17:01:26Z",
+      "updatedAt": "2026-11-30T17:21:24Z",
+      "baseRepository": "masv3971/rfc_credential_oidc_bridge",
+      "baseRefName": "main",
+      "baseRefOid": "7f838d88f23b38f5d4a4b7481bb6d4bf899f7143",
+      "headRepository": "masv3971/rfc_credential_oidc_bridge",
+      "headRefName": "masv/feat/9-verifier-contract-fail-closed",
+      "headRefOid": "9f9115123c3b1cab28c9592ede50f816e2dab3f0",
+      "closedAt": "2026-11-30T17:21:24Z",
+      "mergedAt": "2026-11-30T17:21:24Z",
+      "mergedBy": "masv3971",
+      "mergeCommit": {
+        "oid": "f9b8420c8492426ee22b0f77c870cfff90a0f7be"
+      },
+      "comments": [],
+      "reviews": [
+        {
+          "id": "PRR_kwDOTuxYJM8AAAABbJVpsw",
+          "commit": {
+            "abbreviatedOid": "d6bac57"
+          },
+          "author": "copilot-pull-request-reviewer",
+          "authorAssociation": "NONE",
+          "state": "COMMENTED",
+          "body": "Copilot wasn't able to review any files in this pull request. Check if the **Files changed** in this pull request are included in [default exclusions](https://docs.github.com/en/copilot/reference/review-excluded-files).\n\n\n\n",
+          "createdAt": "2026-11-30T17:01:37Z",
+          "updatedAt": "2026-11-30T17:01:37Z",
+          "comments": []
+        },
+        {
+          "id": "PRR_kwDOTuxYJM8AAAABbJc6ow",
+          "commit": {
+            "abbreviatedOid": "ba1c3e6"
+          },
+          "author": "copilot-pull-request-reviewer",
+          "authorAssociation": "NONE",
+          "state": "COMMENTED",
+          "body": "<!-- ccr-overview-v2 -->\n\n### \ud83d\udfe1 Changes recommended\n\nThe draft ambiguously describes verification metadata nesting and leaves expected-audience derivation unspecified for supported non-OpenID4VP protocols, risking inconsistent implementations.\n\n<details open>\n<summary><strong>2 open issues</strong></summary>\n\n- <picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.svg\"><img src=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.png\" alt=\"Medium severity\" width=\"62\" height=\"18\" align=\"texttop\"></picture> [Define audience input for each presentation protocol](https://github.com/masv3971/rfc_credential_oidc_bridge/pull/12#discussion_r4742701619) \u00b7 New\n- <picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.svg\"><img src=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.png\" alt=\"Medium severity\" width=\"62\" height=\"18\" align=\"texttop\"></picture> [Clarify verification metadata nesting and optionality](https://github.com/masv3971/rfc_credential_oidc_bridge/pull/12#discussion_r4742701727) \u00b7 New\n</details>\n\n<sub>Review effort: Balanced</sub>",
+          "createdAt": "2026-11-30T17:09:30Z",
+          "updatedAt": "2026-11-30T17:09:31Z",
+          "comments": [
+            {
+              "originalPosition": 75,
+              "body": "This mandatory input defines the expected audience only for OpenID4VP, leaving it unspecified for permitted protocols such as DIDComm (\u00a75.5). Define the input using the selected presentation protocol and transport, keeping the OpenID4VP derivation conditional. Same issue in `draft-svensson-credential-oidc-bridge.txt:1144\u20131147`.",
+              "createdAt": "2026-11-30T17:09:30Z",
+              "updatedAt": "2026-11-30T17:09:31Z"
+            },
+            {
+              "originalPosition": 98,
+              "body": "Only `verified_at` belongs at the Credential Entry root; `holder_binding`, `trust_status`, and `protected_headers` belong inside `verification` (\u00a75.1.2). Calling all four entry members risks implementations emitting metadata at the wrong level, so name the nested object explicitly and preserve its optionality. Same issue in `draft-svensson-credential-oidc-bridge.txt:1167\u20131170`.",
+              "createdAt": "2026-11-30T17:09:31Z",
+              "updatedAt": "2026-11-30T17:09:31Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOTuxYJM8AAAABbJnWrw",
+          "commit": {
+            "abbreviatedOid": "9f91151"
+          },
+          "author": "copilot-pull-request-reviewer",
+          "authorAssociation": "NONE",
+          "state": "COMMENTED",
+          "body": "<!-- ccr-overview-v2 -->\n\n### \ud83d\udfe2 Approval recommended\n\nNo active review issues are reported for the credential-verifier specification changes.\n\n**No open issues** \ud83c\udf89\n\n<details>\n<summary><strong>2 resolved since last review</strong></summary>\n\n- <picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.svg\"><img src=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.png\" alt=\"Medium severity\" width=\"62\" height=\"18\" align=\"texttop\"></picture> [Clarify verification metadata nesting and optionality](https://github.com/masv3971/rfc_credential_oidc_bridge/pull/12#discussion_r4742701727)\n- <picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.svg\"><img src=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.png\" alt=\"Medium severity\" width=\"62\" height=\"18\" align=\"texttop\"></picture> [Define audience input for each presentation protocol](https://github.com/masv3971/rfc_credential_oidc_bridge/pull/12#discussion_r4742701619)\n</details>\n\n<sub>Review effort: Balanced</sub>",
+          "createdAt": "2026-11-30T17:19:45Z",
+          "updatedAt": "2026-11-30T17:19:45Z",
+          "comments": []
+        },
+        {
+          "id": "PRR_kwDOTuxYJM8AAAABbJodOQ",
+          "commit": {
+            "abbreviatedOid": "9f91151"
+          },
+          "author": "masv3971",
+          "authorAssociation": "OWNER",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-11-30T17:20:51Z",
+          "updatedAt": "2026-11-30T17:20:51Z",
+          "comments": [
+            {
+              "originalPosition": 75,
+              "body": "Fixed in 9f91151: the audience input is now defined by the selected presentation protocol and transport. The OpenID4VP derivation stays as the example.",
+              "createdAt": "2026-11-30T17:20:51Z",
+              "updatedAt": "2026-11-30T17:20:51Z"
+            }
+          ]
+        },
+        {
+          "id": "PRR_kwDOTuxYJM8AAAABbJofRg",
+          "commit": {
+            "abbreviatedOid": "9f91151"
+          },
+          "author": "masv3971",
+          "authorAssociation": "OWNER",
+          "state": "COMMENTED",
+          "body": "",
+          "createdAt": "2026-11-30T17:20:52Z",
+          "updatedAt": "2026-11-30T17:20:53Z",
+          "comments": [
+            {
+              "originalPosition": 98,
+              "body": "Fixed in 9f91151: the text now names the \"verification\" object, keeps \"trust_status\" REQUIRED there, and leaves the other members conditional on available information.",
+              "createdAt": "2026-11-30T17:20:52Z",
+              "updatedAt": "2026-11-30T17:20:53Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": 14,
+      "id": "PR_kwDOTuxYJM8AAAABTLVsVA",
+      "title": "Masv/fix/8 define not checked meaning",
+      "url": "https://github.com/masv3971/rfc_credential_oidc_bridge/pull/14",
+      "state": "OPEN",
+      "author": "masv3971",
+      "authorAssociation": "OWNER",
+      "assignees": [],
+      "labels": [],
+      "body": "",
+      "createdAt": "2026-12-01T08:28:16Z",
+      "updatedAt": "2026-12-01T08:30:05Z",
+      "baseRepository": "masv3971/rfc_credential_oidc_bridge",
+      "baseRefName": "main",
+      "baseRefOid": "f9b8420c8492426ee22b0f77c870cfff90a0f7be",
+      "headRepository": "masv3971/rfc_credential_oidc_bridge",
+      "headRefName": "masv/fix/8-define-not-checked-meaning",
+      "headRefOid": "826e4ece1a4a2a8b086e6f2004d61612ba22a5c6",
+      "closedAt": null,
+      "mergedAt": null,
+      "mergedBy": null,
+      "mergeCommit": null,
+      "comments": [],
+      "reviews": [
+        {
+          "id": "PRR_kwDOTuxYJM8AAAABbTrdyw",
+          "commit": {
+            "abbreviatedOid": "826e4ec"
+          },
+          "author": "copilot-pull-request-reviewer",
+          "authorAssociation": "NONE",
+          "state": "COMMENTED",
+          "body": "<!-- ccr-overview-v2 -->\n\n### \ud83d\udfe2 Approval recommended\n\nNo active review issues are reported for the clarification of credential verification and status-check semantics.\n\n**No open issues** \ud83c\udf89\n\n<details>\n<summary><strong>What changed in this PR</strong></summary>\n\nThis PR clarifies `not_checked` in the credential-to-OpenID Connect bridge specification: the credential has been verified and accepted, but its status, such as revocation or suspension, was not checked.\n\n**Changes:**\n- Clarifies that omitting `verification` does not mean the credential is unverified.\n- Explicitly prohibits including credentials the OP did not verify.\n- Aligns the verification guidance and trust-status registry definition in both document formats.\n\n| File | Description |\r\n| ---- | ----------- |\r\n| draft-svensson-credential-oidc-bridge.txt | Updates the plain-text specification with the clarified verification and status-check semantics. |\r\n| draft-svensson-credential-oidc-bridge.md | Updates the Markdown source with matching requirements and registry wording. |\n</details>\n\n<sub>Review effort: Balanced</sub>",
+          "createdAt": "2026-12-01T08:30:05Z",
+          "updatedAt": "2026-12-01T08:30:05Z",
           "comments": []
         }
       ]
