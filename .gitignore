@@ -25,3 +25,4 @@ report.xml
 !requirements.txt
 *.md
 !/draft-svensson-credential-oidc-bridge.md
+!/.github/skills/**/*.md
