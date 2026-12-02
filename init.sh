@@ -20,6 +20,7 @@ else
   gh auth login
 fi
 
-sudo curl -fsSL -o /usr/local/bin/sync-skills.sh \
-  https://github.com/masv3971/coding-skills/releases/latest/download/sync-skills.sh
-sudo chmod +x /usr/local/bin/sync-skills.sh
+sudo curl -fsSL -o /usr/local/bin/central-sync.sh \
+  https://github.com/masv3971/central/releases/latest/download/central-sync.sh
+sudo chmod +x /usr/local/bin/central-sync.sh
+echo "installed: central-sync.sh (run 'central-sync.sh -S' from the repo root)"
