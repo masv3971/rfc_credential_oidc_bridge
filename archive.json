@@ -1,6 +1,6 @@
 {
   "magic": "E!vIA5L86J2I",
-  "timestamp": "2026-12-01T13:30:39.564803+00:00",
+  "timestamp": "2026-12-03T23:08:02.554147+00:00",
   "repo": "masv3971/rfc_credential_oidc_bridge",
   "labels": [
     {
@@ -73,7 +73,7 @@
       "id": "I_kwDOTuxYJM8AAAABivTe3w",
       "title": "Define what trust_status not_checked means (verified vs. never verified)",
       "url": "https://github.com/masv3971/rfc_credential_oidc_bridge/issues/8",
-      "state": "OPEN",
+      "state": "CLOSED",
       "author": "masv3971",
       "authorAssociation": "OWNER",
       "assignees": [],
@@ -82,8 +82,8 @@
       ],
       "body": "## Problem\n\n`trust_status: \"not_checked\"` cannot be told apart from \"the OP never verified this credential\".\n\n- \u00a78.3 defines `not_checked` as \"The OP performed no trust-status check for this credential\".\n- \u00a75.1.2 says an omitted `verification` object means `trust_status: \"not_checked\"`.\n- The \u00a75.1 examples pair `not_checked` with `holder_binding: \"key_binding\"`. That reads as: signature and holder binding verified, status (revocation, suspension) not checked.\n- \u00a75.3 step 4 and \u00a76.3 require the OP to verify every credential before its claims are included. So under the draft every entry that appears has been verified, and `not_checked` can only mean \"status not checked\".\n\nThe RP only sees the claim. It cannot tell whether `not_checked` came from an OP that verified the signature and chain but skipped status, or from an OP that decoded the token and skipped everything. \u00a74.2 and \u00a74.3 say the RP does not re-verify and places trust in the OP, so the RP has no other signal.\n\nFound while implementing the draft in https://github.com/masv3971/credbridge. The first implementation reported `not_checked` for credentials it had only decoded, which is allowed by the wording of \u00a78.3 but not by \u00a76.3.\n\n## Proposal\n\nMake the meaning of `not_checked` explicit. Options:\n\n1. State in \u00a75.1.2 and \u00a78.3 that `not_checked` means signature, issuer trust and (where required) holder binding were verified, and only the credential status check was skipped. An OP that did not verify MUST NOT emit the credential at all (\u00a76.3).\n2. Add a separate value, for example `unverified`, for credentials the OP did not verify, and forbid it in the default profile.\n3. Keep `not_checked` as is, and add a REQUIRED verification member (for example `verified: true`) that states signature and trust chain verification happened.\n\n## Spec changes\n\n- \u00a75.1.2: rewrite the `trust_status` and omitted-`verification` paragraphs.\n- \u00a78.3: rewrite the `not_checked` description.\n- \u00a75.1 examples: keep `not_checked` plus `key_binding` only if option 1 is chosen.\n\n## Open questions\n\n- Should omitting `verification` stay legal, given that it implies `not_checked`?\n- Does `valid` imply a status check was done, or only that the status source answered?\n",
       "createdAt": "2026-11-26T12:05:18Z",
-      "updatedAt": "2026-11-26T12:05:18Z",
-      "closedAt": null,
+      "updatedAt": "2026-12-02T14:23:21Z",
+      "closedAt": "2026-12-02T14:23:21Z",
       "comments": []
     },
     {
@@ -127,14 +127,30 @@
       "id": "I_kwDOTuxYJM8AAAABj3l3Qg",
       "title": "Update central skills (no make targets)",
       "url": "https://github.com/masv3971/rfc_credential_oidc_bridge/issues/13",
-      "state": "OPEN",
+      "state": "CLOSED",
       "author": "masv3971",
       "authorAssociation": "OWNER",
       "assignees": [],
       "labels": [],
       "body": "",
       "createdAt": "2026-11-30T17:20:11Z",
-      "updatedAt": "2026-11-30T17:20:11Z",
+      "updatedAt": "2026-12-02T14:23:36Z",
+      "closedAt": "2026-12-02T14:23:36Z",
+      "comments": []
+    },
+    {
+      "number": 15,
+      "id": "I_kwDOTuxYJM8AAAABkigzMw",
+      "title": "Adopt central shared skills",
+      "url": "https://github.com/masv3971/rfc_credential_oidc_bridge/issues/15",
+      "state": "OPEN",
+      "author": "masv3971",
+      "authorAssociation": "OWNER",
+      "assignees": [],
+      "labels": [],
+      "body": "## Summary\n\nAdopt the shared agent skills from [masv3971/central](https://github.com/masv3971/central) in this repository. Skills only: the `Makefile` is owned by someone else and would be overwritten, so it stays untouched.\n\n## Motivation\n\n- The shared agent skills (code review, PR comments, issue planning) give the same workflow across SUNET repositories.\n- Updates arrive through one command instead of copied files.\n\n## Proposed change\n\n1. Install the sync script: `gh release download --repo masv3971/central --pattern central-sync.sh --dir /tmp && sudo install -m 755 /tmp/central-sync.sh /usr/local/bin/central-sync.sh`\n2. Run `central-sync.sh -S` from the repository root. `-S` installs skills only: it skips `.central/` and never touches the `Makefile`.\n3. Commit `.github/skills/` with `chore: add central skills`.\n\n## Out of scope\n\n- `.central/` and the `-include .central/common.mk` line in the `Makefile`.\n- `make release`. The existing `tag-release.sh` stays.\n\n## Acceptance criteria\n\n- [ ] `central-sync.sh -S` has been run and `.github/skills/` is committed.\n- [ ] `Makefile` and `.central/` are unchanged.\n- [ ] `.github/skills/.skills-version` records the installed version.\n\n## Notes\n\nFiles in `.github/skills/` are overwritten on every sync. Changes to them belong in `masv3971/central`.\n",
+      "createdAt": "2026-12-02T14:25:15Z",
+      "updatedAt": "2026-12-02T14:27:00Z",
       "closedAt": null,
       "comments": []
     }
@@ -1120,7 +1136,7 @@
       "labels": [],
       "body": "OpenID4VP 1.0 section 6.2 defines no \"id\" member for a Credential Set Query, so the REQUIRED \"id\" in section 4.1.2 was a DCQL extension that wallets ignore. The vp_token is keyed by Credential Query id, so the response keys already show which AND-group matched.\n\n- Remove the REQUIRED \"id\" on \"credential_sets\" entries and the \"credential_set_id\" response member (sections 3, 4.1.2, 5.1, 5.1.1, appendix A.3), including from all examples.\n- Say \"credential_sets\" only decides success or failure; the RP reads the matched AND-group from the keys present in \"credentials\".\n- Forbid a Credential Query id in the \"options\" of more than one \"credential_sets\" entry (invalid_request), since overlap is the only case where key presence is ambiguous.\n- Require exactly one Credential Set in the array. Keep the array for future bindings to avoid a breaking rename.\n- Drop \"across all Credential Sets\" from the sub derivation rule.\n\nCloses #6",
       "createdAt": "2026-11-25T14:14:53Z",
-      "updatedAt": "2026-11-25T14:17:33Z",
+      "updatedAt": "2026-12-02T14:23:59Z",
       "baseRepository": "masv3971/rfc_credential_oidc_bridge",
       "baseRefName": "main",
       "baseRefOid": "3223a482e01f58407ec5c7639680dbbee4ad590e",
@@ -1162,7 +1178,7 @@
       "labels": [],
       "body": "Closes #10",
       "createdAt": "2026-11-26T13:07:44Z",
-      "updatedAt": "2026-11-30T15:58:50Z",
+      "updatedAt": "2026-12-02T14:23:56Z",
       "baseRepository": "masv3971/rfc_credential_oidc_bridge",
       "baseRefName": "main",
       "baseRefOid": "dfae33bdf87a7935b0ab85744ff39ab2c8f22527",
@@ -1256,7 +1272,7 @@
       "labels": [],
       "body": "Closes #9",
       "createdAt": "2026-11-30T17:01:26Z",
-      "updatedAt": "2026-11-30T17:21:24Z",
+      "updatedAt": "2026-12-02T14:23:55Z",
       "baseRepository": "masv3971/rfc_credential_oidc_bridge",
       "baseRefName": "main",
       "baseRefOid": "7f838d88f23b38f5d4a4b7481bb6d4bf899f7143",
@@ -1370,24 +1386,26 @@
       "id": "PR_kwDOTuxYJM8AAAABTLVsVA",
       "title": "Masv/fix/8 define not checked meaning",
       "url": "https://github.com/masv3971/rfc_credential_oidc_bridge/pull/14",
-      "state": "OPEN",
+      "state": "MERGED",
       "author": "masv3971",
       "authorAssociation": "OWNER",
       "assignees": [],
       "labels": [],
       "body": "",
       "createdAt": "2026-12-01T08:28:16Z",
-      "updatedAt": "2026-12-01T08:30:05Z",
+      "updatedAt": "2026-12-02T14:23:53Z",
       "baseRepository": "masv3971/rfc_credential_oidc_bridge",
       "baseRefName": "main",
       "baseRefOid": "f9b8420c8492426ee22b0f77c870cfff90a0f7be",
       "headRepository": "masv3971/rfc_credential_oidc_bridge",
       "headRefName": "masv/fix/8-define-not-checked-meaning",
       "headRefOid": "826e4ece1a4a2a8b086e6f2004d61612ba22a5c6",
-      "closedAt": null,
-      "mergedAt": null,
-      "mergedBy": null,
-      "mergeCommit": null,
+      "closedAt": "2026-12-02T14:23:19Z",
+      "mergedAt": "2026-12-02T14:23:19Z",
+      "mergedBy": "masv3971",
+      "mergeCommit": {
+        "oid": "3b1c05048d7cf74a5e13d59998fd47f03cc98f56"
+      },
       "comments": [],
       "reviews": [
         {
@@ -1401,6 +1419,67 @@
           "body": "<!-- ccr-overview-v2 -->\n\n### \ud83d\udfe2 Approval recommended\n\nNo active review issues are reported for the clarification of credential verification and status-check semantics.\n\n**No open issues** \ud83c\udf89\n\n<details>\n<summary><strong>What changed in this PR</strong></summary>\n\nThis PR clarifies `not_checked` in the credential-to-OpenID Connect bridge specification: the credential has been verified and accepted, but its status, such as revocation or suspension, was not checked.\n\n**Changes:**\n- Clarifies that omitting `verification` does not mean the credential is unverified.\n- Explicitly prohibits including credentials the OP did not verify.\n- Aligns the verification guidance and trust-status registry definition in both document formats.\n\n| File | Description |\r\n| ---- | ----------- |\r\n| draft-svensson-credential-oidc-bridge.txt | Updates the plain-text specification with the clarified verification and status-check semantics. |\r\n| draft-svensson-credential-oidc-bridge.md | Updates the Markdown source with matching requirements and registry wording. |\n</details>\n\n<sub>Review effort: Balanced</sub>",
           "createdAt": "2026-12-01T08:30:05Z",
           "updatedAt": "2026-12-01T08:30:05Z",
+          "comments": []
+        }
+      ]
+    },
+    {
+      "number": 16,
+      "id": "PR_kwDOTuxYJM8AAAABTkvpKw",
+      "title": "Masv/chore/15 adopt central skills",
+      "url": "https://github.com/masv3971/rfc_credential_oidc_bridge/pull/16",
+      "state": "OPEN",
+      "author": "masv3971",
+      "authorAssociation": "OWNER",
+      "assignees": [],
+      "labels": [],
+      "body": "",
+      "createdAt": "2026-12-02T14:34:16Z",
+      "updatedAt": "2026-12-02T15:05:25Z",
+      "baseRepository": "masv3971/rfc_credential_oidc_bridge",
+      "baseRefName": "main",
+      "baseRefOid": "3b1c05048d7cf74a5e13d59998fd47f03cc98f56",
+      "headRepository": "masv3971/rfc_credential_oidc_bridge",
+      "headRefName": "masv/chore/15-adopt-central-skills",
+      "headRefOid": "9ab2fb3affbe5d7ca7b9348e93c0aca1f3195af9",
+      "closedAt": null,
+      "mergedAt": null,
+      "mergedBy": null,
+      "mergeCommit": null,
+      "comments": [
+        {
+          "author": "masv3971",
+          "authorAssociation": "OWNER",
+          "body": "### Review follow-up (9ab2fb3)\n\n| # | Finding | Source | Status | Commit |\n|---|---|---|---|---|\n| 1 | Verify file changes before emitting editor links | Copilot (review body) | Not changed here: skills are generated by central-sync. Tracked in masv3971/central#41 | n/a |\n\n**Tests:** n/a, docs-only change\n**Still open:** None in this PR\n",
+          "createdAt": "2026-12-02T15:05:24Z",
+          "updatedAt": "2026-12-02T15:05:24Z"
+        }
+      ],
+      "reviews": [
+        {
+          "id": "PRR_kwDOTuxYJM8AAAABbr3aBQ",
+          "commit": {
+            "abbreviatedOid": "f63d937"
+          },
+          "author": "copilot-pull-request-reviewer",
+          "authorAssociation": "NONE",
+          "state": "COMMENTED",
+          "body": "<!-- ccr-overview-v2 -->\n\n### \ud83d\udfe2 Approval recommended\n\nNo active review issues are reported for this shared development-skills update.\n\n**No open issues** \ud83c\udf89\n\n<details>\n<summary><strong>What changed in this PR</strong></summary>\n\nUpdates the repository\u2019s shared development skills to v0.0.15, refining review workflows without changing application code.\n\n**Changes:**\n- Adds a pre-merge checklist covering checks, reviews, conflicts, and dependencies.\n- Improves editor links and automates review replies after push confirmation.\n- Allows unstaged work during branch creation and tracks skill Markdown files.\n\n| File | Description |\r\n| ---- | ----------- |\r\n| `.gitignore` | Allows tracking skill Markdown files. |\r\n| `.github/\u200bskills/\u200bsunet-prreview/\u200bSKILL.md` | Adds checkout-aware editor links. |\r\n| `.github/\u200bskills/\u200bsunet-premerge/\u200bSKILL.md` | Adds the pre-merge check workflow. |\r\n| `.github/\u200bskills/\u200bsunet-prcomments/\u200bSKILL.md` | Updates links and post-push reply handling. |\r\n| `.github/\u200bskills/\u200bsunet-planissue/\u200bSKILL.md` | Permits unstaged and untracked work during branch creation. |\r\n| `.github/\u200bskills/\u200bsunet-codereview/\u200bSKILL.md` | Adds locally mapped editor links. |\r\n| `.github/\u200bskills/\u200bsunet-code-quality/\u200bSKILL.md` | Adds editor links to rename reports. |\r\n| `.github/\u200bskills/\u200b.skills-version` | Advances the shared skills version to v0.0.15. |\n</details>\n\n<sub>Review effort: Balanced</sub>",
+          "createdAt": "2026-12-02T14:36:18Z",
+          "updatedAt": "2026-12-02T14:36:18Z",
+          "comments": []
+        },
+        {
+          "id": "PRR_kwDOTuxYJM8AAAABbr_gKw",
+          "commit": {
+            "abbreviatedOid": "9ab2fb3"
+          },
+          "author": "copilot-pull-request-reviewer",
+          "authorAssociation": "NONE",
+          "state": "COMMENTED",
+          "body": "<!-- ccr-overview-v2 -->\n\n### \ud83d\udd35 Needs a closer look\n\nEditor links can point to incorrect lines when uncommitted changes shift code, because matching HEAD to the PR head does not verify working-tree line positions.\n\n**No open issues** \ud83c\udf89\n\n<details>\n<summary><strong>1 previously missed issue</strong></summary>\n\nIn code that hasn't changed since last review\n\n<details>\n<summary><picture><source media=\"(prefers-color-scheme: dark)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-dark.svg\"><source media=\"(prefers-color-scheme: light)\" srcset=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.svg\"><img src=\"https://github.githubassets.com/static/images/icons/copilot-code-review/medium-v2-light.png\" alt=\"Medium severity\" width=\"62\" height=\"18\" align=\"texttop\"></picture> Verify file changes before emitting editor links with PR line numbers</summary>\n\n`.github/\u200bskills/\u200bsunet-prreview/\u200bSKILL.md:50`\n\nMatching `HEAD` to the PR head does not establish that working-tree line numbers match: an uncommitted insertion above a finding leaves this condition true but makes the editor link point to the wrong code. Require the target file to be unchanged from `headRefOid` and the file and line to exist, or map the PR line through the local diff before emitting the link. Same issue in `.github/skills/sunet-prcomments/SKILL.md:80`.\n</details>\n</details>\n\n<sub>Review effort: Balanced</sub>",
+          "createdAt": "2026-12-02T14:43:45Z",
+          "updatedAt": "2026-12-02T14:43:45Z",
           "comments": []
         }
       ]
